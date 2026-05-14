@@ -1,0 +1,137 @@
+/* custom.css */
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-secondary: #111827;
+  --accent-blue: #3b82f6;
+  --accent-cyan: #06b6d4;
+  --accent-amber: #f59e0b;
+  --accent-emerald: #10b981;
+  --accent-rose: #f43f5e;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+}
+
+/* Background Gradient for presentation */
+.reveal {
+  background: linear-gradient(135deg, #0a0e1a, #111827, #0f172a);
+  color: var(--text-primary);
+}
+
+/* Glassmorphism Card Style */
+.glass-card {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  text-align: left;
+}
+
+.glass-card h3 {
+  color: var(--accent-cyan) !important;
+  font-size: 1.5rem !important;
+  margin-top: 0 !important;
+  text-transform: none !important;
+}
+
+/* Alert blocks */
+.alert-card {
+  border-left: 5px solid var(--accent-rose);
+}
+.alert-card h3 {
+  color: var(--accent-rose) !important;
+}
+
+.success-card {
+  border-left: 5px solid var(--accent-emerald);
+}
+.success-card h3 {
+  color: var(--accent-emerald) !important;
+}
+
+/* Two-column layout */
+.col-container {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  width: 100%;
+}
+.col {
+  flex: 1;
+}
+
+/* Typography Overrides */
+.reveal h1, .reveal h2, .reveal h3, .reveal h4 {
+  font-family: 'Inter', sans-serif !important;
+  color: var(--text-primary);
+  text-transform: none;
+}
+
+.reveal h1 {
+  background: -webkit-linear-gradient(45deg, var(--accent-cyan), var(--accent-blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+.reveal ul, .reveal ol {
+  color: var(--text-secondary);
+}
+
+.reveal li {
+  margin-bottom: 0.8rem;
+}
+
+/* Custom Table */
+.custom-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+.custom-table th, .custom-table td {
+  padding: 15px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.custom-table th {
+  color: var(--accent-cyan);
+  font-weight: bold;
+}
+
+/* Step Flow */
+.step-flow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.step-box {
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid var(--accent-blue);
+  padding: 1rem 1.5rem;
+  border-radius: 8px;
+  font-weight: bold;
+}
+.step-arrow {
+  color: var(--accent-cyan);
+  font-size: 1.5rem;
+}
+
+/* Graph Nodes for A*/
+.node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-blue);
+  background: var(--bg-secondary);
+  font-weight: bold;
+  font-size: 1.2rem;
+  position: relative;
+}
+.node-g { border-color: var(--accent-emerald); }
+.node-s { border-color: var(--accent-rose); }

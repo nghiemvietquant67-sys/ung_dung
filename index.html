@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+    <title>Thiết Kế Tuyến Đường Di Chuyển Cho Tài Xế</title>
+
+    <link rel="stylesheet" href="dist/reset.css" />
+    <link rel="stylesheet" href="dist/reveal.css" />
+    <link rel="stylesheet" href="dist/theme/black.css" />
+    <link rel="stylesheet" href="css/custom.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div class="reveal">
+      <div class="slides">
+        
+        <!-- Slide 1: Title -->
+        <section data-auto-animate>
+          <h1>Thiết Kế Tuyến Đường Di Chuyển Cho Tài Xế</h1>
+          <h3 style="color: var(--accent-cyan);">OCR & Thuật Toán Tìm Đường</h3>
+          <p style="margin-top: 2rem;">Nhóm 19 -- HUS-VNU</p>
+          <p class="fragment fade-up"><small>Hà Nội, 2026</small></p>
+        </section>
+
+        <!-- Slide 2: Team Members -->
+        <section data-auto-animate>
+          <h2>Giới Thiệu Thành Viên</h2>
+          <div class="glass-card" style="margin-top: 2rem;">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Họ và Tên</th>
+                  <th>MSSV</th>
+                  <th>Nhiệm vụ chính</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="fragment">
+                  <td>1</td>
+                  <td>Lương Vân Khoa</td>
+                  <td>22001602</td>
+                  <td>Phụ trách phần thuật toán tìm đường</td>
+                </tr>
+                <tr class="fragment">
+                  <td>2</td>
+                  <td>Nghiêm Việt Quân</td>
+                  <td>22001632</td>
+                  <td>Phụ trách phần OCR</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Slide 3: Context -->
+        <section>
+          <h2>Thực Trạng Giao Hàng Bưu Chính</h2>
+          <div class="col-container">
+            <div class="col glass-card fragment fade-right">
+              <h3>Quy trình 3 chặng hiện tại</h3>
+              <ul>
+                <li class="fragment"><strong>Chặng 1:</strong> Bưu tá lấy hàng tại nhà khách hàng</li>
+                <li class="fragment"><strong>Chặng 2:</strong> Bưu cục vận chuyển theo tuyến cố định</li>
+                <li class="fragment"><strong>Chặng 3:</strong> Bưu tá giao đến từng điểm</li>
+              </ul>
+            </div>
+            <div class="col glass-card alert-card fragment fade-left">
+              <h3>Vấn đề</h3>
+              <p>Chặng 1 và chặng 3 hoàn toàn dựa vào <strong>kinh nghiệm</strong> hoặc Google Maps thủ công.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 4: Solution Flow -->
+        <section>
+          <h2>Giải Pháp: Hệ Thống 3 Giai Đoạn</h2>
+          <div class="step-flow fragment">
+            <div class="step-box"><strong>Giai đoạn 1</strong><br/><small>OCR<br/>Đọc ảnh phiếu</small></div>
+            <div class="step-arrow">➔</div>
+            <div class="step-box" style="border-color: var(--accent-amber);"><strong>Giai đoạn 2</strong><br/><small>Pathfinding<br/>Tìm đường tối ưu</small></div>
+            <div class="step-arrow">➔</div>
+            <div class="step-box" style="border-color: var(--accent-emerald);"><strong>Giai đoạn 3</strong><br/><small>RL<br/>Q-Learning</small></div>
+          </div>
+          <div class="glass-card success-card fragment" style="margin-top: 2rem;">
+            <h3>Mục tiêu</h3>
+            <p>Tự động đọc địa chỉ từ ảnh ➔ gợi ý tuyến đường ngắn nhất/nhanh nhất ➔ bao gồm cả đường ngõ hẻm cho xe máy.</p>
+          </div>
+        </section>
+
+        <!-- Slide 5: OCR Definition -->
+        <section>
+          <section>
+            <h2>Phần 1: OCR</h2>
+            <div class="glass-card fragment">
+              <h3>Định nghĩa</h3>
+              <p><strong>OCR</strong> (Optical Character Recognition) là kỹ thuật <strong>chuyển ảnh chứa văn bản thành văn bản số</strong> có thể tìm kiếm và xử lý tự động.</p>
+              <ul>
+                <li class="fragment">Biến <strong>dữ liệu hình ảnh</strong> thành <strong>dữ liệu có cấu trúc</strong></li>
+                <li class="fragment">Nền tảng cho pipeline xử lý địa chỉ tự động</li>
+              </ul>
+            </div>
+          </section>
+          <section>
+            <h2>Vì Sao Cần OCR Trong Giao Hàng?</h2>
+            <div class="col-container">
+              <div class="col glass-card alert-card fragment">
+                <h3>Vấn đề hiện tại</h3>
+                <ul>
+                  <li>Địa chỉ trên phiếu giao hàng ở dạng <strong>hình ảnh</strong></li>
+                  <li>Không thể xử lý trực tiếp bằng phần mềm</li>
+                  <li>Bưu tá phải nhập tay -- dễ sai, tốn thời gian</li>
+                </ul>
+              </div>
+              <div class="col glass-card success-card fragment">
+                <h3>OCR giải quyết bằng cách</h3>
+                <ul>
+                  <li>Tự động đọc tên đường, số nhà, quận/huyện</li>
+                  <li>Chuyển thành văn bản cho hệ thống xử lý</li>
+                  <li>Kết hợp geocoding thành tọa độ GPS</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Slide 6: OCR Methods -->
+        <section>
+          <h2>Quy Trình OCR Tổng Quát</h2>
+          <div class="step-flow fragment">
+            <div class="step-box">1. Thu nhận ảnh</div>
+            <div class="step-arrow">➔</div>
+            <div class="step-box">2. Tiền xử lý</div>
+            <div class="step-arrow">➔</div>
+            <div class="step-box">3. Phát hiện chữ</div>
+            <div class="step-arrow">➔</div>
+            <div class="step-box">4. Nhận dạng</div>
+            <div class="step-arrow">➔</div>
+            <div class="step-box">5. Hậu xử lý</div>
+          </div>
+          <p class="fragment" style="margin-top: 2rem; color: var(--text-secondary);">
+            Tiền xử lý tốt có thể tăng độ chính xác OCR lên <strong>20-40%</strong>.
+          </p>
+        </section>
+
+        <!-- Slide 7: Algorithms -->
+        <section>
+          <section>
+            <h2>Phần 2: Thuật Toán Tìm Đường</h2>
+            <div class="glass-card fragment">
+              <h3>Bài Toán Đường Đi Ngắn Nhất</h3>
+              <p>Cho đồ thị $G = (V, E, w)$ có trọng số. Tìm đường đi từ đỉnh nguồn $s$ đến đích $t$ sao cho tổng trọng số là nhỏ nhất:</p>
+              <p style="text-align: center;">$d(s,t) = \min_{p \in \text{paths}(s,t)} \sum_{e \in p} w(e)$</p>
+            </div>
+          </section>
+          <section>
+            <h2>Tại Sao Dijkstra Không Phù Hợp?</h2>
+            <div class="glass-card alert-card fragment">
+              <ol>
+                <li class="fragment"><strong>Tìm kiếm mù:</strong> Duyệt đều mọi hướng, không có định hướng về đích</li>
+                <li class="fragment"><strong>Chậm trên đồ thị lớn:</strong> Mạng lưới đường thành phố có hàng triệu đỉnh</li>
+                <li class="fragment"><strong>Không mở rộng tốt cho VRP:</strong> Khi có nhiều hơn 2 điểm ghé thăm</li>
+              </ol>
+            </div>
+            <h3 class="fragment" style="margin-top: 1rem; color: var(--accent-rose);">➔ Cần thuật toán có định hướng: A*</h3>
+          </section>
+        </section>
+
+        <!-- Slide 8: A* Algorithm -->
+        <section>
+          <h2>Thuật Toán A* -- Ý Tưởng Cốt Lõi</h2>
+          <div class="col-container">
+            <div class="col glass-card fragment">
+              <h3>Công thức cốt lõi</h3>
+              <p style="font-size: 1.5rem; text-align: center;">$f(n) = g(n) + h(n)$</p>
+              <ul>
+                <li>$g(n)$: chi phí thực từ nguồn đến $n$</li>
+                <li>$h(n)$: ước lượng chi phí từ $n$ đến đích</li>
+                <li>$f(n)$: tổng chi phí ước lượng qua $n$</li>
+              </ul>
+            </div>
+            <div class="col glass-card fragment">
+              <h3>Heuristic $h(n)$ phổ biến</h3>
+              <ul>
+                <li><strong>Euclidean:</strong> khoảng cách đường chim bay</li>
+                <li><strong>Manhattan:</strong> khoảng cách theo grid</li>
+                <li><strong>Haversine:</strong> tính theo tọa độ GPS</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 9: Conclusion -->
+        <section>
+          <h2>Hướng Phát Triển</h2>
+          <div class="col-container">
+            <div class="col glass-card fragment fade-up">
+              <h3>Ngắn hạn</h3>
+              <ol>
+                <li>Hoàn thiện module OCR cho tiếng Việt có dấu</li>
+                <li>Tích hợp OpenStreetMap + OSRM để xây đồ thị</li>
+                <li>Triển khai A* trên dữ liệu Hà Nội</li>
+              </ol>
+            </div>
+            <div class="col glass-card fragment fade-up">
+              <h3>Dài hạn</h3>
+              <ol>
+                <li>Huấn luyện mô hình RL (Q-Learning)</li>
+                <li>Tích hợp dữ liệu giao thông thời gian thực</li>
+                <li>Phát triển ứng dụng mobile cho bưu tá</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 10: End -->
+        <section data-auto-animate>
+          <h1 style="font-size: 4rem;">Cảm ơn đã lắng nghe!</h1>
+          <h3 style="color: var(--text-secondary); margin-top: 2rem;">Nhóm 19 -- HUS-VNU -- Hà Nội 2026</h3>
+        </section>
+
+      </div>
+    </div>
+
+    <script src="dist/reveal.js"></script>
+    <script src="dist/plugin/math/math.js"></script>
+    <script>
+      Reveal.initialize({
+        hash: true,
+        transition: 'slide',
+        backgroundTransition: 'fade',
+        plugins: [RevealMath.KaTeX],
+      });
+    </script>
+  </body>
+</html>

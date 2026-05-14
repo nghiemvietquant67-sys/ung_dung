@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Giao Hàng: OCR & Tìm Đường</title>
+    
+    <!-- Leaflet CSS cho Bản đồ -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet Routing Machine CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+
+    <style>
+        :root {
+            --primary: #1B3A6B;
+            --secondary: #2E86AB;
+            --accent: #F5A623;
+            --bg: #f4f7f6;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background: var(--bg); }
+        
+        .header { background: var(--primary); color: white; padding: 15px 20px; text-align: center; }
+        .tabs { display: flex; justify-content: center; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .tab-btn { background: none; border: none; padding: 15px 30px; font-size: 16px; font-weight: bold; cursor: pointer; color: #555; border-bottom: 3px solid transparent; transition: 0.3s; }
+        .tab-btn.active { color: var(--secondary); border-bottom-color: var(--secondary); }
+        
+        .tab-content { display: none; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        .tab-content.active { display: block; }
+        
+        .ocr-container { display: flex; gap: 20px; flex-wrap: wrap; }
+        .ocr-box { flex: 1; min-width: 300px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 15px; }
+        .preview-grid img { width: 100%; height: 120px; object-fit: cover; border-radius: 5px; border: 1px solid #ccc; }
+        
+        .address-item { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
+        .address-item input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .address-item span { font-weight: bold; color: var(--secondary); width: 25px; }
+
+        .btn { background: var(--secondary); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; }
+        .btn:hover { background: var(--primary); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        #map { width: 100%; height: 600px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 1;}
+        .map-instructions { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; border-left: 5px solid var(--accent); }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid var(--secondary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; margin-left: 10px; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .controls-panel { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .controls-panel button { margin-right: 10px; margin-bottom: 10px; }
+        .progress-info { margin-top: 15px; padding: 10px; background: #f9f9f9; border-radius: 5px; }
+        .progress-bar { width: 100%; height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; margin: 8px 0; }
+        .progress-fill { height: 100%; background: var(--secondary); width: 0%; transition: width 0.3s; }
+        .delivery-status { color: var(--secondary); font-weight: bold; margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Hệ Thống Trợ Lý Giao Hàng (VRP)</h1>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('ocr')">📸 1. Quét Nhiều Hóa Đơn</button>
+        <button class="tab-btn" onclick="switchTab('map')">🗺️ 2. Bản đồ Lộ trình</button>
+    </div>
+
+    <div id="ocr" class="tab-content active">
+        <h2>Trích xuất địa chỉ từ nhiều hình ảnh</h2>
+        <div class="ocr-container">
+            <div class="ocr-box">
+                <h3>1. Chọn các ảnh hóa đơn</h3>
+                <input type="file" id="file-input" accept="image/*" multiple class="btn" style="background: #fff; color: #333; border: 1px solid #ccc;">
+                <div class="preview-grid" id="preview-grid"></div>
+            </div>
+            <div class="ocr-box">
+                <h3>2. Danh sách điểm giao hàng <span id="ocr-loader" class="loader"></span></h3>
+                <button id="btn-scan" class="btn" disabled>Bắt đầu quét OCR</button>
+                <div id="address-list" style="margin-top: 15px; min-height: 100px;">
+                    <p style="color: #888; font-style: italic;">Chưa có địa chỉ nào được trích xuất.</p>
+                </div>
+                <button class="btn" id="btn-route" style="margin-top: 20px; background: var(--accent); display: none; width: 100%;" onclick="startVRP()">🚀 Tìm Lộ Trình VRP Tối Ưu (Vòng Tròn)</button>
+                <p id="geo-status" style="color: red; margin-top: 10px; font-size: 14px;"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="map-tab" class="tab-content">
+        <h2>Lộ trình Giao Hàng Đa Điểm</h2>
+        <div class="map-instructions">
+            <strong>Kế hoạch giao hàng:</strong> Lấy hàng tại <b>ĐH Khoa học Tự nhiên</b> ➔ Đi giao các điểm ➔ <b>Quay về ĐH Khoa học Tự nhiên</b>.<br>
+            Hệ thống đã tự động sắp xếp lại thứ tự các điểm giao sao cho tổng quãng đường là ngắn nhất (Bài toán TSP/VRP).
+        </div>
+        
+        <div class="controls-panel" id="controls-panel" style="display: none;">
+            <div>
+                <button class="btn" id="btn-play" onclick="startSimulation()">▶️ Bắt Đầu Di Chuyển</button>
+                <button class="btn" id="btn-stop" onclick="stopSimulation()" style="display: none; background: #f44336;">⏹️ Dừng</button>
+                <span style="margin-left: 20px; font-weight: bold;">Tốc độ: <select id="speed-control" onchange="changeSpeed()" style="padding: 5px; border-radius: 4px;">
+                    <option value="1">1x (Thực tế)</option>
+                    <option value="5" selected>5x</option>
+                    <option value="10">10x</option>
+                    <option value="20">20x</option>
+                </select></span>
+            </div>
+            <div class="progress-info">
+                <div>📍 <span id="current-stop">Khởi hành từ ĐHQG</span></div>
+                <div>📌 Tiến trình: <span id="progress-text">0%</span></div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-bar"></div>
+                </div>
+                <div class="delivery-status" id="delivery-status">Chuẩn bị bắt đầu...</div>
+                <div style="margin-top: 10px; font-size: 14px; color: #666;">
+                    ⏱️ <span id="time-info">Thời gian: 0 phút 0 giây</span> | 📏 <span id="distance-info">Quãng đường: 0 km</span>
+                </div>
+            </div>
+        </div>
+        
+        <div id="map"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <script>
+        const HUS_COORDS = L.latLng(20.9984, 105.8058);
+        
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            if(tabId === 'ocr') {
+                document.getElementById('ocr').classList.add('active');
+                document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            } else {
+                document.getElementById('map-tab').classList.add('active');
+                document.querySelectorAll('.tab-btn')[1].classList.add('active');
+                setTimeout(() => { if(map) map.invalidateSize(); }, 100);
+            }
+        }
+
+        const fileInput = document.getElementById('file-input');
+        const previewGrid = document.getElementById('preview-grid');
+        const btnScan = document.getElementById('btn-scan');
+        const addressList = document.getElementById('address-list');
+        const btnRoute = document.getElementById('btn-route');
+        const loader = document.getElementById('ocr-loader');
+        const geoStatus = document.getElementById('geo-status');
+        
+        let allImages = [];
+        let scannedCount = 0;
+
+        fileInput.addEventListener('change', (e) => {
+            const newFiles = Array.from(e.target.files);
+            if(newFiles.length > 0) {
+                newFiles.forEach(file => {
+                    allImages.push(file);
+                    const img = document.createElement('img');
+                    img.src = URL.createObjectURL(file);
+                    previewGrid.appendChild(img);
+                });
+                btnScan.disabled = false;
+            }
+            // Reset input file để có thể chọn lại cùng 1 file nếu cần
+            fileInput.value = "";
+        });
+
+        btnScan.addEventListener('click', async () => {
+            if(allImages.length === 0 || scannedCount >= allImages.length) return;
+            
+            btnScan.disabled = true;
+            loader.style.display = 'inline-block';
+            btnRoute.style.display = 'none';
+
+            // Xóa dòng chữ "Chưa có địa chỉ nào..." nếu có
+            if(scannedCount === 0) {
+                addressList.innerHTML = '';
+            }
+
+            const imagesToScan = allImages.slice(scannedCount);
+            const startIndex = scannedCount;
+
+            for(let i = 0; i < imagesToScan.length; i++) {
+                const globalIndex = startIndex + i;
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'address-item';
+                itemDiv.innerHTML = `<span>${globalIndex + 1}</span><input type="text" id="addr-${globalIndex}" value="Đang quét ảnh ${globalIndex + 1}..." disabled>`;
+                addressList.appendChild(itemDiv);
+
+                try {
+                    const result = await Tesseract.recognize(imagesToScan[i], 'vie', { logger: m => {} });
+                    let lines = result.data.text.split('\n').filter(l => l.trim().length > 5);
+                    let addr = lines.length > 0 ? lines[0] : "Không đọc được địa chỉ";
+                    
+                    // Kiểm tra độ tin cậy (confidence)
+                    const confidence = result.data.confidence || 0;
+                    let inputElement = document.getElementById(`addr-${globalIndex}`);
+                    
+                    inputElement.value = addr;
+                    inputElement.disabled = false;
+                    
+                    // Nếu confidence thấp (chữ viết tay hoặc ảnh kém), thêm cảnh báo
+                    if(confidence < 50) {
+                        inputElement.style.backgroundColor = '#fff3cd';
+                        inputElement.style.borderColor = '#ff9800';
+                        inputElement.title = `⚠️ Độ tin cậy thấp (${Math.round(confidence)}%). Có thể là chữ viết tay - Vui lòng kiểm tra lại!`;
+                        
+                        // Thêm icon cảnh báo
+                        const warningSpan = document.createElement('span');
+                        warningSpan.style.color = '#ff9800';
+                        warningSpan.style.marginLeft = '5px';
+                        warningSpan.title = `Độ tin cậy: ${Math.round(confidence)}%`;
+                        warningSpan.innerHTML = '⚠️';
+                        itemDiv.appendChild(warningSpan);
+                    } else {
+                        // Độ tin cậy tốt - bình thường
+                        inputElement.style.backgroundColor = '#fff';
+                        inputElement.style.borderColor = '#ccc';
+                    }
+                } catch (err) {
+                    document.getElementById(`addr-${globalIndex}`).value = "Lỗi quét OCR";
+                    document.getElementById(`addr-${globalIndex}`).disabled = false;
+                }
+            }
+            
+            scannedCount = allImages.length;
+            loader.style.display = 'none';
+            btnScan.disabled = false;
+            btnRoute.style.display = 'block';
+        });
+
+        // Map setup
+        const map = L.map('map').setView(HUS_COORDS, 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(map);
+
+        let routingControl = L.Routing.control({
+            waypoints: [HUS_COORDS],
+            routeWhileDragging: false,
+            addWaypoints: false,
+            lineOptions: { styles: [{color: '#F5A623', opacity: 1, weight: 5}] },
+            createMarker: function(i, wp, nWps) {
+                let marker = L.marker(wp.latLng);
+                if (i === 0 || i === nWps - 1) {
+                    marker.bindPopup("<b>📍 Bưu cục ĐHQG (Start/End)</b>");
+                } else {
+                    marker.bindPopup(`<b>🎯 Điểm giao số ${i}</b>`);
+                }
+                return marker;
+            }
+        }).addTo(map);
+
+        // Kiểm tra lộ trình đã lưu khi trang load
+        window.addEventListener('load', function() {
+            const saved = loadDeliveryProgress();
+            if(saved && saved.route && saved.route.length > 2) {
+                const confirmRestore = confirm(
+                    '📍 Phát hiện lộ trình giao hàng chưa hoàn thành!\n\n' +
+                    'Vị trí cuối cùng: ' + saved.lastPosition.lat.toFixed(4) + ', ' + saved.lastPosition.lng.toFixed(4) + '\n\n' +
+                    'Bạn muốn tiếp tục giao hàng từ vị trí cũ không?'
+                );
+                if(confirmRestore) {
+                    // Hiển thị lộ trình đã lưu
+                    routingControl.setWaypoints(saved.route);
+                    document.getElementById('controls-panel').style.display = 'block';
+                    switchTab('map');
+                    fitMapToWaypoints(saved.route);
+                    
+                    // Tiếp tục từ vị trí cuối cùng
+                    setTimeout(() => {
+                        updateRouteFromGPS(L.latLng(saved.lastPosition.lat, saved.lastPosition.lng));
+                        document.getElementById('delivery-status').innerText = '🔄 Đã khôi phục lộ trình. Nhấn "Bắt đầu Di Chuyển" để tiếp tục.';
+                    }, 500);
+                } else {
+                    clearDeliveryProgress();
+                }
+            }
+        });
+
+        // Helper: Haversine distance
+        function getDistance(p1, p2) {
+            const R = 6371; 
+            const dLat = (p2.lat - p1.lat) * Math.PI / 180;
+            const dLon = (p2.lng - p1.lng) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(p1.lat * Math.PI / 180) * Math.cos(p2.lat * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+
+        async function geocode(address) {
+            // Làm sạch text OCR (bỏ chữ "Dia chi:" hoặc "Địa chỉ:" để API dễ tìm hơn)
+            let cleanAddr = address.replace(/(địa chỉ|dia chi|giao đến|nhận hàng)[\s\:\-]+/gi, '').trim();
+            
+            // Thử dùng API Nominatim
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cleanAddr + ', Hanoi')}`;
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                if(data && data.length > 0) return L.latLng(data[0].lat, data[0].lon);
+            } catch(e) {
+                console.log("Nominatim API error:", e);
+            }
+            
+            // Nếu API không tìm thấy hoặc bị chặn, tự động map các keyword để demo không bao giờ bị lỗi
+            const lowercaseAddr = address.toLowerCase();
+            if(lowercaseAddr.includes("hoan kiem") || lowercaseAddr.includes("ho guom")) return L.latLng(21.0285, 105.8542);
+            if(lowercaseAddr.includes("ba dinh") || lowercaseAddr.includes("lang bac")) return L.latLng(21.0369, 105.8342);
+            if(lowercaseAddr.includes("thanh xuan") || lowercaseAddr.includes("nguyen trai")) return L.latLng(21.0030, 105.8100);
+            if(lowercaseAddr.includes("cau giay")) return L.latLng(21.0360, 105.7900);
+
+            // Nếu không khớp từ khóa nào, random một điểm quanh nội thành Hà Nội để test
+            const lat = 21.0000 + Math.random() * 0.04;
+            const lng = 105.8000 + Math.random() * 0.04;
+            return L.latLng(lat, lng);
+        }
+
+        async function startVRP() {
+            geoStatus.innerText = "Đang chuyển đổi địa chỉ thành tọa độ GPS...";
+            btnRoute.disabled = true;
+            
+            const inputs = document.querySelectorAll('.address-item input');
+            let destinations = [];
+            
+            for(let input of inputs) {
+                let addr = input.value.trim();
+                if(addr && addr !== "Không đọc được địa chỉ" && addr !== "Lỗi quét OCR") {
+                    let latLng = await geocode(addr);
+                    if(latLng) destinations.push(latLng);
+                }
+            }
+
+            if(destinations.length === 0) {
+                geoStatus.innerText = "Không tìm thấy tọa độ hợp lệ. Vui lòng sửa lại Text sao cho có 'Đường, Quận, Hà Nội'.";
+                btnRoute.disabled = false;
+                return;
+            }
+
+            geoStatus.innerText = "Đang tính toán lộ trình TSP (Nearest Neighbor)...";
+
+            // Sắp xếp TSP cơ bản (Greedy Nearest Neighbor)
+            let sortedWaypoints = [HUS_COORDS];
+            let current = HUS_COORDS;
+            
+            while(destinations.length > 0) {
+                let nearestIdx = 0;
+                let minDist = Infinity;
+                for(let i=0; i<destinations.length; i++) {
+                    let d = getDistance(current, destinations[i]);
+                    if(d < minDist) { minDist = d; nearestIdx = i; }
+                }
+                current = destinations[nearestIdx];
+                sortedWaypoints.push(current);
+                destinations.splice(nearestIdx, 1);
+            }
+            
+            // Quay về điểm xuất phát
+            sortedWaypoints.push(HUS_COORDS);
+
+            // Lưu waypoints để dùng cho simulation
+            currentRoute = sortedWaypoints;
+
+            geoStatus.innerText = "Đã tính xong! Mời sang tab Bản đồ để xem lộ trình.";
+            routingControl.setWaypoints(sortedWaypoints);
+            btnRoute.disabled = false;
+            
+            setTimeout(() => { 
+                switchTab('map');
+                // Hiển thị panel controls sau khi chuyển sang map tab
+                document.getElementById('controls-panel').style.display = 'block';
+                map.invalidateSize();
+                
+                // Zoom vào lộ trình để hiển thị hết các waypoints
+                fitMapToWaypoints(sortedWaypoints);
+            }, 1500);
+        }
+
+        // Variables cho simulation
+        let currentRoute = [];
+        let currentMarker = null;
+        let isRunning = false;
+        let isPaused = false;
+        let startTime = 0;
+        let pausedTime = 0;
+        let animationSpeed = 5;
+        let animationRequestId = null;
+        let lastGPSPosition = null;
+        let lastGPSTime = Date.now();
+
+        // Lưu tiến trình vào localStorage
+        function saveDeliveryProgress() {
+            const progress = {
+                route: currentRoute,
+                lastPosition: lastGPSPosition,
+                isRunning: isRunning,
+                timestamp: Date.now()
+            };
+            localStorage.setItem('deliveryProgress', JSON.stringify(progress));
+        }
+
+        // Tải tiến trình từ localStorage
+        function loadDeliveryProgress() {
+            const saved = localStorage.getItem('deliveryProgress');
+            if(saved) {
+                const progress = JSON.parse(saved);
+                // Chỉ khôi phục nếu dữ liệu < 1 giờ cũ
+                if(Date.now() - progress.timestamp < 3600000) {
+                    currentRoute = progress.route;
+                    lastGPSPosition = progress.lastPosition;
+                    return progress;
+                }
+            }
+            return null;
+        }
+
+        // Xóa tiến trình đã lưu
+        function clearDeliveryProgress() {
+            localStorage.removeItem('deliveryProgress');
+        }
+
+        function changeSpeed() {
+            animationSpeed = parseFloat(document.getElementById('speed-control').value);
+        }
+
+        function startSimulation() {
+            if(currentRoute.length < 2) {
+                alert('Vui lòng tính lộ trình trước!');
+                return;
+            }
+
+            if(!isRunning) {
+                isRunning = true;
+                isPaused = false;
+
+                // Yêu cầu quyền truy cập GPS
+                if(navigator.geolocation) {
+                    document.getElementById('delivery-status').innerText = '📍 Đang lấy vị trí GPS...';
+                    gpsWatchId = navigator.geolocation.watchPosition(
+                        function(position) {
+                            const lat = position.coords.latitude;
+                            const lng = position.coords.longitude;
+                            const accuracy = position.coords.accuracy;
+
+                            lastGPSPosition = {lat, lng};
+                            lastGPSTime = Date.now();
+                            saveDeliveryProgress(); // Lưu tiến trình
+
+                            // Tạo marker GPS nếu chưa có
+                            if(!currentMarker) {
+                                currentMarker = L.circleMarker(L.latLng(lat, lng), {
+                                    radius: 8,
+                                    fillColor: '#FF6B6B',
+                                    color: '#fff',
+                                    weight: 3,
+                                    opacity: 1,
+                                    fillOpacity: 0.9
+                                }).addTo(map).bindPopup('<b>🚚 Vị trí hiện tại (GPS)</b>');
+                                
+                                // Zoom vào vị trí hiện tại
+                                map.setView([lat, lng], 15);
+                            } else {
+                                currentMarker.setLatLng(L.latLng(lat, lng));
+                            }
+
+                            // Cập nhật lộ trình từ vị trí hiện tại
+                            updateRouteFromGPS(L.latLng(lat, lng));
+                            
+                            // Theo dõi marker
+                            map.panTo(L.latLng(lat, lng));
+
+                            // Cập nhật thông tin
+                            document.getElementById('delivery-status').innerText = `✅ GPS kết nối (Độ chính xác: ±${Math.round(accuracy)}m)`;
+                            document.getElementById('current-stop').innerText = `📍 Vị trí: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                        },
+                        function(error) {
+                            // Xử lý lỗi GPS (mất mạng, từ chối quyền)
+                            if(error.code === error.PERMISSION_DENIED) {
+                                document.getElementById('delivery-status').innerHTML = '❌ Bị từ chối quyền GPS. <button onclick="startSimulation()" class="btn" style="margin-left: 10px; padding: 5px 10px; font-size: 12px;">Thử lại</button>';
+                            } else if(error.code === error.POSITION_UNAVAILABLE) {
+                                document.getElementById('delivery-status').innerHTML = '⚠️ GPS không có sẵn. Đang tiếp tục với vị trí cuối cùng... <button onclick="startSimulation()" class="btn" style="margin-left: 10px; padding: 5px 10px; font-size: 12px;">Thử lại</button>';
+                            } else {
+                                document.getElementById('delivery-status').innerHTML = `⚠️ Lỗi GPS: ${error.message} <button onclick="startSimulation()" class="btn" style="margin-left: 10px; padding: 5px 10px; font-size: 12px;">Thử lại</button>`;
+                            }
+                            
+                            // Nếu có vị trí cuối cùng, vẫn tiếp tục
+                            if(lastGPSPosition) {
+                                updateRouteFromGPS(L.latLng(lastGPSPosition.lat, lastGPSPosition.lng));
+                                document.getElementById('delivery-status').innerHTML += '<br>📍 Sử dụng vị trí cuối cùng: ' + lastGPSPosition.lat.toFixed(4) + ', ' + lastGPSPosition.lng.toFixed(4);
+                            }
+                        },
+                        {
+                            enableHighAccuracy: true,
+                            timeout: 10000,
+                            maximumAge: 0
+                        }
+                    );
+                } else {
+                    alert('Trình duyệt của bạn không hỗ trợ Geolocation!');
+                    return;
+                }
+
+                document.getElementById('btn-play').style.display = 'none';
+                document.getElementById('btn-stop').style.display = 'inline-block';
+            }
+        }
+
+        let gpsWatchId = null;
+
+        function updateRouteFromGPS(currentLocation) {
+            if(currentRoute.length < 2) return;
+
+            // Tính khoảng cách từ vị trí hiện tại đến các điểm giao
+            let closestStopIdx = 0;
+            let minDist = Infinity;
+            
+            for(let i = 1; i < currentRoute.length; i++) {
+                const d = getDistance(currentLocation, currentRoute[i]);
+                if(d < minDist) {
+                    minDist = d;
+                    closestStopIdx = i;
+                }
+            }
+
+            // Kiểm tra xem có lạc đường không (quá xa khỏi lộ trình)
+            // Tính khoảng cách ngắn nhất từ vị trí hiện tại đến lộ trình hiện tại
+            let isOffTrack = false;
+            if(closestStopIdx > 0) {
+                const prevStop = currentRoute[closestStopIdx - 1];
+                const nextStop = currentRoute[closestStopIdx];
+                
+                // Tính khoảng cách từ prevStop -> hiện tại -> nextStop
+                const d1 = getDistance(prevStop, currentLocation);
+                const d2 = getDistance(currentLocation, nextStop);
+                const expectedDist = getDistance(prevStop, nextStop);
+                
+                // Nếu đường vòng > đường thẳng 0.3km, coi là lạc đường
+                if((d1 + d2 - expectedDist) > 0.3) {
+                    isOffTrack = true;
+                }
+            }
+
+            // Nếu lạc đường, hiển thị cảnh báo và lộ trình mới
+            if(isOffTrack) {
+                document.getElementById('delivery-status').innerHTML = `⚠️ <span style="color: red;">LẠC ĐƯỜNG!</span> Tính toán lộ trình mới...`;
+            }
+
+            // Tạo lộ trình mới: Từ vị trí hiện tại → các điểm giao còn lại
+            let newRoute = [currentLocation, ...currentRoute.slice(closestStopIdx)];
+            
+            // Tính tổng quãng đường còn lại
+            let remainingDistance = 0;
+            for(let i = 0; i < newRoute.length - 1; i++) {
+                remainingDistance += getDistance(newRoute[i], newRoute[i+1]);
+            }
+
+            // Cập nhật bản đồ với lộ trình mới
+            routingControl.setWaypoints(newRoute);
+
+            // Tính tiến trình & thông tin
+            const totalDist = calculateTotalDistance(currentRoute);
+            const completed = totalDist - remainingDistance;
+            const progressPercent = Math.min((completed / totalDist) * 100, 100);
+
+            document.getElementById('progress-text').innerText = Math.floor(progressPercent) + '%';
+            document.getElementById('progress-bar').style.width = progressPercent + '%';
+            document.getElementById('distance-info').innerText = `Quãng đường còn lại: ${remainingDistance.toFixed(2)} km`;
+
+            // Cập nhật điểm giao tiếp theo
+            if(closestStopIdx < currentRoute.length - 1) {
+                if(!isOffTrack) {
+                    document.getElementById('current-stop').innerText = `🎯 Điểm giao tiếp theo (${minDist.toFixed(2)} km)`;
+                    document.getElementById('delivery-status').innerText = `✅ Đang giao hàng...`;
+                } else {
+                    // Cảnh báo và hướng dẫn quay lại
+                    setTimeout(() => {
+                        document.getElementById('delivery-status').innerHTML = `⚠️ <span style="color: orange;">Đã điều chỉnh lộ trình mới</span> - Điểm giao tiếp theo (${minDist.toFixed(2)} km)`;
+                    }, 2000);
+                    document.getElementById('current-stop').innerText = `🎯 Điểm giao tiếp theo (${minDist.toFixed(2)} km) - Lộ trình đã cập nhật`;
+                }
+            } else {
+                if(!isOffTrack) {
+                    document.getElementById('current-stop').innerText = `🏠 Hoàn thành tour, quay về ĐHQG (${minDist.toFixed(2)} km)`;
+                } else {
+                    document.getElementById('current-stop').innerText = `🏠 Quay về ĐHQG (${minDist.toFixed(2)} km) - Lộ trình đã cập nhật`;
+                    document.getElementById('delivery-status').innerHTML = `⚠️ <span style="color: orange;">Đã điều chỉnh lộ trình mới</span> - Hướng về ĐHQG`;
+                }
+            }
+        }
+
+        function pauseSimulation() {
+            isPaused = true;
+            isRunning = false;
+            if(gpsWatchId) navigator.geolocation.clearWatch(gpsWatchId);
+            if(animationRequestId) cancelAnimationFrame(animationRequestId);
+        }
+
+        function resumeSimulation() {
+            isPaused = false;
+            isRunning = true;
+            startSimulation();
+        }
+
+        function stopSimulation() {
+            isRunning = false;
+            isPaused = false;
+            if(gpsWatchId) navigator.geolocation.clearWatch(gpsWatchId);
+            if(animationRequestId) cancelAnimationFrame(animationRequestId);
+            if(currentMarker) map.removeLayer(currentMarker);
+            currentMarker = null;
+
+            document.getElementById('btn-play').style.display = 'inline-block';
+            document.getElementById('btn-stop').style.display = 'none';
+            
+            // Reset hiển thị
+            routingControl.setWaypoints([HUS_COORDS]);
+            document.getElementById('current-stop').innerText = 'Khởi hành từ ĐHQG';
+            document.getElementById('progress-text').innerText = '0%';
+            document.getElementById('progress-bar').style.width = '0%';
+            document.getElementById('delivery-status').innerText = 'Chuẩn bị bắt đầu...';
+            document.getElementById('time-info').innerText = 'Thời gian: 0 phút 0 giây';
+            document.getElementById('distance-info').innerText = 'Quãng đường: 0 km';
+            
+            // Xóa dữ liệu đã lưu
+            clearDeliveryProgress();
+        }
+
+        function calculateTotalDistance(waypoints) {
+            let total = 0;
+            for(let i = 0; i < waypoints.length - 1; i++) {
+                total += getDistance(waypoints[i], waypoints[i+1]);
+            }
+            return total;
+        }
+
+        function fitMapToWaypoints(waypoints) {
+            if(waypoints.length === 0) return;
+            
+            // Tính bounds (minLat, minLng, maxLat, maxLng) của tất cả waypoints
+            let minLat = waypoints[0].lat;
+            let maxLat = waypoints[0].lat;
+            let minLng = waypoints[0].lng;
+            let maxLng = waypoints[0].lng;
+
+            for(let i = 1; i < waypoints.length; i++) {
+                if(waypoints[i].lat < minLat) minLat = waypoints[i].lat;
+                if(waypoints[i].lat > maxLat) maxLat = waypoints[i].lat;
+                if(waypoints[i].lng < minLng) minLng = waypoints[i].lng;
+                if(waypoints[i].lng > maxLng) maxLng = waypoints[i].lng;
+            }
+
+            // Tạo bounds từ southwest & northeast corners
+            const bounds = L.latLngBounds(
+                L.latLng(minLat, minLng),
+                L.latLng(maxLat, maxLng)
+            );
+
+            // Zoom vào bounds với padding
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+    </script>
+</body>
+</html>
